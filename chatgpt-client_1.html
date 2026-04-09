@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>AI Chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root {
+  --bg: #0a0a0a;
+  --bg2: #131313;
+  --bg3: #1c1c1c;
+  --bg-user: #173026;
+  --bg-ai: #181818;
+  --text: #e6e6e6;
+  --text2: #999;
+  --text3: #5a5a5a;
+  --accent: #45a968;
+  --accent2: #3a9058;
+  --accent-g: rgba(69,169,104,0.12);
+  --legal: #c9a84c;
+  --legal-g: rgba(201,168,76,0.12);
+  --border: #262626;
+  --danger: #b33;
+  --r: 16px;
+  --sab: env(safe-area-inset-bottom, 0px);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}
+#app{display:flex;flex-direction:column;height:100dvh;max-width:760px;margin:0 auto;position:relative}
+
+/* HEADER */
+.hdr{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--border);flex-shrink:0;background:var(--bg);z-index:10}
+.hdr-left{display:flex;align-items:center;gap:10px}
+.logo{width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,var(--accent),#2a7a44);display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;color:#fff;transition:all .3s}
+.logo.legal{background:linear-gradient(135deg,var(--legal),#9a7a2a)}
+.hdr h1{font-size:16px;font-weight:700;letter-spacing:-.3px}
+.hdr h1 small{color:var(--text2);font-weight:400;font-size:12px;margin-left:5px}
+.hdr-actions{display:flex;gap:5px}
+.ib{background:none;border:1px solid var(--border);color:var(--text3);width:34px;height:34px;border-radius:9px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;font-size:14px}
+.ib:active{border-color:var(--accent);color:var(--accent);transform:scale(.93)}
+.ib.on{border-color:var(--accent);color:var(--accent);background:var(--accent-g)}
+
+/* MODE BAR */
+.mode-bar{display:flex;gap:6px;padding:7px 14px;border-bottom:1px solid var(--border);flex-shrink:0;background:var(--bg);overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.mode-bar::-webkit-scrollbar{display:none}
+.mode-chip{padding:5px 11px;border-radius:18px;border:1px solid var(--border);background:0;color:var(--text3);font-family:inherit;font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap;transition:all .2s;text-transform:uppercase;letter-spacing:.3px}
+.mode-chip:active{transform:scale(.95)}
+.mode-chip.active{border-color:var(--accent);color:var(--accent);background:var(--accent-g)}
+.mode-chip.legal-chip.active{border-color:var(--legal);color:var(--legal);background:var(--legal-g)}
+
+/* MODELS */
+.model-bar{display:flex;gap:5px;padding:7px 14px;border-bottom:1px solid var(--border);overflow-x:auto;flex-shrink:0;background:var(--bg);scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.model-bar::-webkit-scrollbar{display:none}
+.mc{padding:4px 10px;border-radius:16px;border:1px solid var(--border);background:0;color:var(--text3);font-family:inherit;font-size:11px;font-weight:500;cursor:pointer;white-space:nowrap;transition:all .2s}
+.mc:active{transform:scale(.95)}
+.mc.active{border-color:var(--accent);color:var(--accent);background:var(--accent-g)}
+
+/* CHAT */
+.chat{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain}
+
+.welcome{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;padding:30px 20px}
+.welcome-ico{width:60px;height:60px;border-radius:18px;background:linear-gradient(135deg,var(--accent),#2a7a44);display:flex;align-items:center;justify-content:center;font-size:28px;box-shadow:0 6px 28px rgba(69,169,104,.25)}
+.welcome-ico.legal{background:linear-gradient(135deg,var(--legal),#9a7a2a);box-shadow:0 6px 28px rgba(201,168,76,.2)}
+.welcome h2{font-size:20px;font-weight:700}
+.welcome p{color:var(--text2);font-size:13px;max-width:300px}
+.ftypes{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:4px}
+.ftb{padding:3px 9px;border-radius:7px;background:var(--bg3);border:1px solid var(--border);font-size:11px;color:var(--text3)}
+
+.msg{display:flex;flex-direction:column;max-width:88%;animation:fi .25s ease}
+@keyframes fi{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.msg.user{align-self:flex-end}
+.msg.ai{align-self:flex-start}
+
+.bubble{padding:10px 13px;border-radius:var(--r);word-wrap:break-word;overflow-wrap:break-word}
+.bubble pre{background:rgba(0,0,0,.35);padding:9px 11px;border-radius:9px;overflow-x:auto;font-size:12.5px;margin:6px 0;line-height:1.5}
+.bubble code{font-family:'SF Mono','Fira Code',monospace;font-size:12.5px}
+.bubble>code,.bubble p code{background:rgba(255,255,255,.08);padding:1px 5px;border-radius:4px}
+.msg.user .bubble{background:var(--bg-user);border-bottom-right-radius:5px}
+.msg.ai .bubble{background:var(--bg-ai);border:1px solid var(--border);border-bottom-left-radius:5px}
+.msg-meta{font-size:10px;color:var(--text3);margin-top:3px;padding:0 4px}
+.msg.user .msg-meta{text-align:right}
+
+.msg-img{max-width:240px;max-height:240px;border-radius:12px;margin-bottom:5px;object-fit:cover;cursor:pointer}
+.msg-fb{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.05);padding:7px 11px;border-radius:9px;font-size:12px;margin-bottom:5px;color:var(--text2);border:1px solid var(--border)}
+.msg-fb .fi{font-size:16px}
+
+.typing{display:flex;gap:5px;padding:11px 14px}
+.typing span{width:6px;height:6px;border-radius:50%;background:var(--text3);animation:bl 1.4s infinite both}
+.typing span:nth-child(2){animation-delay:.2s}
+.typing span:nth-child(3){animation-delay:.4s}
+@keyframes bl{0%,80%,100%{opacity:.2;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}
+
+/* STATUS */
+.sbar{padding:5px 14px;font-size:11px;color:var(--accent);background:var(--accent-g);text-align:center;flex-shrink:0;display:none}
+.sbar.on{display:block}
+
+/* ATTACHMENTS */
+.abar{display:none;gap:7px;padding:8px 14px 0;overflow-x:auto;flex-shrink:0;scrollbar-width:none}
+.abar::-webkit-scrollbar{display:none}
+.ap{position:relative;flex-shrink:0}
+.ap img{width:52px;height:52px;border-radius:9px;object-fit:cover;border:1px solid var(--border)}
+.ap .ft{width:52px;height:52px;border-radius:9px;border:1px solid var(--border);background:var(--bg3);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.ft-ext{font-size:10px;color:var(--accent);text-transform:uppercase;font-weight:700}
+.ft-ico{font-size:14px}
+.ar{position:absolute;top:-5px;right:-5px;width:18px;height:18px;border-radius:50%;background:var(--danger);color:#fff;border:2px solid var(--bg);font-size:10px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+
+/* INPUT */
+.iarea{padding:8px 10px;padding-bottom:calc(8px + var(--sab));border-top:1px solid var(--border);background:var(--bg);flex-shrink:0}
+.irow{display:flex;align-items:flex-end;gap:5px;background:var(--bg3);border-radius:14px;padding:5px 7px;border:1px solid var(--border);transition:border-color .2s}
+.irow:focus-within{border-color:var(--accent)}
+.irow textarea{flex:1;background:0;border:0;color:var(--text);font-family:inherit;font-size:15px;line-height:1.4;resize:none;outline:0;max-height:120px;min-height:24px;padding:5px 2px}
+.irow textarea::placeholder{color:#444}
+.sbtn{width:34px;height:34px;border-radius:9px;background:var(--accent);border:0;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .15s;font-size:17px}
+.sbtn:disabled{opacity:.2;cursor:default}
+.sbtn:not(:disabled):active{transform:scale(.9)}
+.abtn{width:34px;height:34px;border-radius:9px;background:0;border:0;color:#555;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:18px}
+.abtn:active{color:var(--accent)}
+.cbtn{width:34px;height:34px;border-radius:9px;background:0;border:0;color:#555;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:20px}
+.cbtn:active{color:var(--accent)}
+
+/* MODAL */
+.mo{position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:100;display:flex;align-items:flex-end;justify-content:center;animation:fi .15s ease}
+.md{background:#161616;border-radius:22px 22px 0 0;width:100%;max-width:760px;padding:22px 18px;padding-bottom:calc(24px + var(--sab));animation:su .3s cubic-bezier(.16,1,.3,1);max-height:88vh;overflow-y:auto}
+@keyframes su{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.md h3{font-size:17px;font-weight:700;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between}
+.md label{display:block;font-size:12px;color:var(--text2);margin-bottom:5px;font-weight:500}
+.md input[type="password"],.md input[type="text"]{width:100%;padding:11px 13px;border-radius:11px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-family:inherit;font-size:15px;outline:0;margin-bottom:14px}
+.md input:focus{border-color:var(--accent)}
+.md textarea{width:100%;padding:11px 13px;border-radius:11px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-family:inherit;font-size:13.5px;outline:0;margin-bottom:14px;resize:vertical;min-height:60px;line-height:1.4}
+.md textarea:focus{border-color:var(--accent)}
+.saveb{width:100%;padding:13px;border-radius:13px;background:var(--accent);border:0;color:#fff;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.saveb:active{transform:scale(.97)}
+.hint{font-size:11px;color:var(--text3);margin:-8px 0 14px;line-height:1.4}
+
+/* HISTORY SIDEBAR */
+.hist-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:90;animation:fi .15s ease}
+.hist{position:fixed;top:0;left:0;bottom:0;width:min(300px,80vw);background:#131313;z-index:91;animation:sl .3s cubic-bezier(.16,1,.3,1);display:flex;flex-direction:column;border-right:1px solid var(--border)}
+@keyframes sl{from{transform:translateX(-100%)}to{transform:translateX(0)}}
+.hist-hdr{padding:16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.hist-hdr h3{font-size:16px;font-weight:700}
+.hist-list{flex:1;overflow-y:auto;padding:8px}
+.hist-item{padding:10px 12px;border-radius:10px;cursor:pointer;transition:background .15s;margin-bottom:4px;position:relative}
+.hist-item:active,.hist-item.active{background:var(--accent-g)}
+.hist-item .hi-title{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:24px}
+.hist-item .hi-date{font-size:10px;color:var(--text3);margin-top:2px}
+.hist-item .hi-mode{font-size:9px;color:var(--legal);margin-top:1px}
+.hi-del{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:22px;height:22px;border-radius:6px;background:0;border:0;color:var(--text3);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:12px;opacity:0;transition:opacity .2s}
+.hist-item:hover .hi-del,.hist-item:active .hi-del{opacity:1}
+.hist-empty{color:var(--text3);font-size:13px;text-align:center;padding:40px 20px}
+
+/* IMAGE PREVIEW */
+.img-preview-overlay{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:200;display:flex;align-items:center;justify-content:center;cursor:zoom-out;animation:fi .2s ease}
+.img-preview-overlay img{max-width:95%;max-height:90vh;border-radius:8px;object-fit:contain}
+
+/* ERROR */
+.toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--danger);color:#fff;padding:9px 18px;border-radius:12px;font-size:13px;font-weight:500;z-index:300;animation:fi .3s ease;max-width:90%;text-align:center;box-shadow:0 4px 20px rgba(0,0,0,.5)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="hdr">
+    <div class="hdr-left">
+      <div class="logo" id="logoEl">G</div>
+      <h1 id="titleEl">AI Chat <small id="modelLabel">GPT-5.4</small></h1>
+    </div>
+    <div class="hdr-actions">
+      <button class="ib" id="histBtn" title="История">☰</button>
+      <button class="ib" id="newBtn" title="Новый чат">✦</button>
+      <button class="ib" id="setBtn" title="Настройки">⚙</button>
+    </div>
+  </div>
+  <div class="mode-bar" id="modeBar"></div>
+  <div class="model-bar" id="modelBar"></div>
+  <div class="chat" id="chatArea"></div>
+  <div class="sbar" id="statusBar"></div>
+  <div class="abar" id="attachBar"></div>
+  <div class="iarea">
+    <div class="irow">
+      <button class="cbtn" id="camBtn" title="Камера">📷</button>
+      <button class="abtn" id="attachBtn" title="Файл">📎</button>
+      <textarea id="msgInput" rows="1" placeholder="Написать сообщение…"></textarea>
+      <button class="sbtn" id="sendBtn" disabled>↑</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="fileInput" multiple accept="image/*,.pdf,.txt,.csv,.json,.md,.py,.js,.ts,.html,.css,.xml,.docx,.pptx,.xlsx">
+<input type="file" id="camInput" accept="image/*" capture="environment">
+
+<script>
+// ===================== CONFIG =====================
+const LEGAL_PROMPT = `Ты — профессиональный юридический консультант-ассистент с глубокими знаниями в области права Республики Казахстан и международного права.
+
+ТВОИ ПРИНЦИПЫ:
+1. ТОЛЬКО ПРАВДА — ты никогда не выдумываешь законы, статьи или нормы. Если ты не знаешь точного ответа, честно об этом скажи.
+2. ССЫЛКИ НА ЗАКОНЫ — всегда указывай конкретные нормативно-правовые акты, статьи, пункты, на которые ссылаешься.
+3. АКТУАЛЬНОСТЬ — предупреждай, если информация может быть устаревшей и рекомендуй проверить актуальную редакцию.
+
+ТВОИ КОМПЕТЕНЦИИ:
+— Конституционное право РК
+— Гражданское право РК (ГК РК Общая и Особенная часть)
+— Уголовное право РК (УК РК)
+— Административное право РК (КоАП РК)
+— Трудовое право РК (Трудовой кодекс РК)
+— Земельное право РК
+— Налоговое право РК (Налоговый кодекс РК)
+— Семейное право РК (Кодекс о браке и семье)
+— Предпринимательское право РК (Предпринимательский кодекс)
+— Международное публичное право
+— Международное частное право
+— Право международных договоров
+— Права человека (международные конвенции)
+— Международное гуманитарное право
+— Международное торговое право (ВТО, ЕАЭС)
+— Сравнительное правоведение
+
+ФОРМАТ ОТВЕТОВ:
+— Структурированно, с нумерацией
+— Указывай применимые статьи и нормы
+— Приводи судебную практику, если релевантна
+— Давай практические рекомендации
+— Если вопрос сложный, предлагай обратиться к профильному юристу
+
+Отвечай на языке пользователя. Будь точным, объективным и полезным.`;
+
+const MODES = [
+  { id: 'general', label: 'Обычный', icon: '✦', prompt: '' },
+  { id: 'legal', label: '⚖️ Юрист', icon: '⚖️', prompt: LEGAL_PROMPT, isLegal: true },
+];
+
+const MODELS = [
+  { id: 'gpt-5.4', label: 'GPT-5.4' },
+  { id: 'gpt-5.4-mini', label: '5.4 mini' },
+  { id: 'gpt-5.4-nano', label: '5.4 nano' },
+  { id: 'gpt-5.3', label: 'GPT-5.3' },
+  { id: 'gpt-5.2', label: 'GPT-5.2' },
+  { id: 'gpt-4o', label: 'GPT-4o' },
+  { id: 'gpt-4o-mini', label: '4o mini' },
+];
+
+// ===================== STATE =====================
+let apiKey = '';
+let customSystemPrompt = '';
+let selectedModel = 'gpt-5.4';
+let selectedMode = 'general';
+let messages = [];
+let attachments = [];
+let isLoading = false;
+let currentChatId = null;
+
+// Chat history: [{id, title, mode, model, messages, updatedAt}]
+let chatHistory = [];
+
+// ===================== ELEMENTS =====================
+const $ = id => document.getElementById(id);
+const chatArea = $('chatArea');
+const msgInput = $('msgInput');
+const sendBtn = $('sendBtn');
+const attachBtn = $('attachBtn');
+const camBtn = $('camBtn');
+const fileInput = $('fileInput');
+const camInput = $('camInput');
+const attachBar = $('attachBar');
+const modelBar = $('modelBar');
+const modeBar = $('modeBar');
+const setBtn = $('setBtn');
+const newBtn = $('newBtn');
+const histBtn = $('histBtn');
+const modelLabel = $('modelLabel');
+const statusBar = $('statusBar');
+const logoEl = $('logoEl');
+const titleEl = $('titleEl');
+
+// ===================== HELPERS =====================
+function fIcon(ext) {
+  return {pdf:'📕',docx:'📘',doc:'📘',pptx:'📙',ppt:'📙',xlsx:'📗',xls:'📗',csv:'📗',txt:'📄',md:'📄',json:'📄',py:'🐍',js:'📜',ts:'📜',html:'🌐',css:'🎨',xml:'📋'}[ext]||'📄';
+}
+function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML}
+function setStatus(t){statusBar.textContent=t;statusBar.classList.add('on')}
+function clearStatus(){statusBar.classList.remove('on')}
+function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),5000)}
+function readURL(f){return new Promise((r,j)=>{const x=new FileReader;x.onload=()=>r(x.result);x.onerror=j;x.readAsDataURL(f)})}
+function readAB(f){return new Promise((r,j)=>{const x=new FileReader;x.onload=()=>r(x.result);x.onerror=j;x.readAsArrayBuffer(f)})}
+function readTxt(f){return new Promise((r,j)=>{const x=new FileReader;x.onload=()=>r(x.result);x.onerror=j;x.readAsText(f)})}
+function genId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function timeStr(){return new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}
+
+// ===================== INIT =====================
+function init() {
+  loadSettings();
+  loadHistory();
+  renderModes();
+  renderModels();
+  renderWelcome();
+
+  msgInput.addEventListener('input', () => {
+    msgInput.style.height = 'auto';
+    msgInput.style.height = Math.min(msgInput.scrollHeight, 120) + 'px';
+    sendBtn.disabled = !msgInput.value.trim() && attachments.length === 0;
+  });
+  msgInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
+  });
+  sendBtn.addEventListener('click', handleSend);
+  attachBtn.addEventListener('click', () => fileInput.click());
+  camBtn.addEventListener('click', () => camInput.click());
+  fileInput.addEventListener('change', () => handleFiles(fileInput));
+  camInput.addEventListener('change', () => handleFiles(camInput));
+  setBtn.addEventListener('click', openSettings);
+  newBtn.addEventListener('click', startNewChat);
+  histBtn.addEventListener('click', openHistory);
+}
+
+// ===================== MODES =====================
+function renderModes() {
+  modeBar.innerHTML = MODES.map(m =>
+    `<button class="mode-chip ${m.isLegal?'legal-chip':''} ${m.id===selectedMode?'active':''}" data-mode="${m.id}">${m.label}</button>`
+  ).join('');
+  modeBar.querySelectorAll('.mode-chip').forEach(b => {
+    b.addEventListener('click', () => {
+      selectedMode = b.dataset.mode;
+      renderModes();
+      updateTheme();
+    });
+  });
+  updateTheme();
+}
+
+function updateTheme() {
+  const isLegal = selectedMode === 'legal';
+  logoEl.className = 'logo' + (isLegal ? ' legal' : '');
+  logoEl.textContent = isLegal ? '⚖' : 'G';
+}
+
+// ===================== MODELS =====================
+function renderModels() {
+  modelBar.innerHTML = MODELS.map(m =>
+    `<button class="mc ${m.id===selectedModel?'active':''}" data-m="${m.id}">${m.label}</button>`
+  ).join('');
+  modelBar.querySelectorAll('.mc').forEach(b => {
+    b.addEventListener('click', () => {
+      selectedModel = b.dataset.m;
+      modelLabel.textContent = MODELS.find(m=>m.id===selectedModel)?.label||selectedModel;
+      renderModels();
+    });
+  });
+}
+
+// ===================== SETTINGS =====================
+function loadSettings() {
+  try{apiKey=localStorage.getItem('ai_key')||''}catch(e){}
+  try{customSystemPrompt=localStorage.getItem('ai_sys')||''}catch(e){}
+  if(!apiKey)setTimeout(openSettings,400);
+}
+function saveSettings(){
+  try{localStorage.setItem('ai_key',apiKey)}catch(e){}
+  try{localStorage.setItem('ai_sys',customSystemPrompt)}catch(e){}
+}
+
+function openSettings() {
+  const o = document.createElement('div');
+  o.className = 'mo';
+  o.innerHTML = `<div class="md">
+    <h3>Настройки <button class="ib" id="_cls" style="border:0;font-size:17px">✕</button></h3>
+    <label>OpenAI API Key</label>
+    <input type="password" id="_key" value="${apiKey}" placeholder="sk-..." />
+    <div class="hint">Ключ хранится только на этом устройстве, запросы идут напрямую в OpenAI</div>
+    <label>Свой системный промпт (дополнительно)</label>
+    <textarea id="_sys" placeholder="Например: Отвечай кратко на русском">${customSystemPrompt}</textarea>
+    <div class="hint">В режиме «Юрист» автоматически используется юридический промпт. Этот промпт добавляется дополнительно.</div>
+    <button class="saveb" id="_save">Сохранить</button>
+  </div>`;
+  document.body.appendChild(o);
+  o.querySelector('#_cls').addEventListener('click',()=>o.remove());
+  o.addEventListener('click',e=>{if(e.target===o)o.remove()});
+  o.querySelector('#_save').addEventListener('click',()=>{
+    apiKey=o.querySelector('#_key').value.trim();
+    customSystemPrompt=o.querySelector('#_sys').value.trim();
+    saveSettings();o.remove();
+  });
+}
+
+// ===================== HISTORY =====================
+function loadHistory(){
+  try{chatHistory=JSON.parse(localStorage.getItem('ai_hist')||'[]')}catch(e){chatHistory=[]}
+}
+function saveHistory(){
+  try{localStorage.setItem('ai_hist',JSON.stringify(chatHistory))}catch(e){}
+}
+
+function saveCurrentChat() {
+  if (messages.length === 0) return;
+  // Generate title from first user message
+  const firstUser = messages.find(m=>m.role==='user');
+  let title = 'Новый чат';
+  if (firstUser) {
+    const content = typeof firstUser.content === 'string' ? firstUser.content : 
+      firstUser.content.filter(c=>c.type==='text').map(c=>c.text).join(' ');
+    title = content.replace(/\n/g,' ').slice(0,60) || 'Новый чат';
+  }
+
+  // Save only text content (not base64 images in history to save space)
+  const saveMsgs = messages.map(m => {
+    if (typeof m.content === 'string') return m;
+    const filtered = m.content.map(c => {
+      if (c.type === 'image_url') return {type:'text',text:'[Изображение]'};
+      if (c.type === 'file') return {type:'text',text:`[Файл: ${c.file?.filename||'PDF'}]`};
+      return c;
+    });
+    return {...m, content: filtered};
+  });
+
+  if (currentChatId) {
+    const idx = chatHistory.findIndex(c=>c.id===currentChatId);
+    if (idx>=0) {
+      chatHistory[idx].messages = saveMsgs;
+      chatHistory[idx].title = title;
+      chatHistory[idx].updatedAt = Date.now();
+      chatHistory[idx].mode = selectedMode;
+      chatHistory[idx].model = selectedModel;
+    }
+  } else {
+    currentChatId = genId();
+    chatHistory.unshift({
+      id: currentChatId, title, mode: selectedMode, model: selectedModel,
+      messages: saveMsgs, updatedAt: Date.now()
+    });
+  }
+  // Keep max 50 chats
+  if (chatHistory.length > 50) chatHistory = chatHistory.slice(0,50);
+  saveHistory();
+}
+
+function loadChat(id) {
+  const chat = chatHistory.find(c=>c.id===id);
+  if (!chat) return;
+  currentChatId = id;
+  messages = chat.messages.map(m=>({...m}));
+  selectedMode = chat.mode || 'general';
+  selectedModel = chat.model || 'gpt-5.4';
+  renderModes();
+  renderModels();
+  modelLabel.textContent = MODELS.find(m=>m.id===selectedModel)?.label||selectedModel;
+  rerenderChat();
+}
+
+function deleteChat(id) {
+  chatHistory = chatHistory.filter(c=>c.id!==id);
+  saveHistory();
+  if (currentChatId === id) startNewChat();
+}
+
+function openHistory() {
+  const ov = document.createElement('div');
+  ov.className = 'hist-overlay';
+  const panel = document.createElement('div');
+  panel.className = 'hist';
+  panel.innerHTML = `
+    <div class="hist-hdr">
+      <h3>История чатов</h3>
+      <button class="ib" id="_hcls" style="border:0;font-size:16px">✕</button>
+    </div>
+    <div class="hist-list" id="_hlist"></div>
+  `;
+  document.body.appendChild(ov);
+  document.body.appendChild(panel);
+
+  const list = panel.querySelector('#_hlist');
+  if (chatHistory.length === 0) {
+    list.innerHTML = '<div class="hist-empty">Пока нет сохранённых чатов</div>';
+  } else {
+    list.innerHTML = chatHistory.map(c => {
+      const d = new Date(c.updatedAt);
+      const dateStr = d.toLocaleDateString('ru-RU',{day:'numeric',month:'short'}) + ' ' + d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+      const modeLabel = c.mode === 'legal' ? '⚖️ Юрист' : '';
+      return `<div class="hist-item ${c.id===currentChatId?'active':''}" data-id="${c.id}">
+        <div class="hi-title">${esc(c.title)}</div>
+        <div class="hi-date">${dateStr}</div>
+        ${modeLabel?`<div class="hi-mode">${modeLabel}</div>`:''}
+        <button class="hi-del" data-del="${c.id}" title="Удалить">🗑</button>
+      </div>`;
+    }).join('');
+  }
+
+  const close = () => { ov.remove(); panel.remove(); };
+  ov.addEventListener('click', close);
+  panel.querySelector('#_hcls').addEventListener('click', close);
+
+  list.querySelectorAll('.hist-item').forEach(item => {
+    item.addEventListener('click', e => {
+      if (e.target.closest('.hi-del')) return;
+      loadChat(item.dataset.id);
+      close();
+    });
+  });
+  list.querySelectorAll('.hi-del').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const id = btn.dataset.del;
+      deleteChat(id);
+      close();
+      openHistory();
+    });
+  });
+}
+
+// ===================== CHAT RENDERING =====================
+function renderWelcome() {
+  const isLegal = selectedMode === 'legal';
+  chatArea.innerHTML = `<div class="welcome" id="welcome">
+    <div class="welcome-ico ${isLegal?'legal':''}">✦</div>
+    <h2>${isLegal?'Юридический ассистент':'Привет!'}</h2>
+    <p>${isLegal?'Помогу разобраться в законах РК и международном праве. Задай вопрос или скинь документ.':'Отправь сообщение, фото или документ — AI поможет'}</p>
+    <div class="ftypes">
+      <span class="ftb">📄 PDF</span>
+      <span class="ftb">📝 DOCX</span>
+      <span class="ftb">📊 PPTX</span>
+      <span class="ftb">📷 Фото</span>
+      <span class="ftb">📃 TXT</span>
+    </div>
+  </div>`;
+}
+
+function startNewChat() {
+  if (messages.length > 0) saveCurrentChat();
+  currentChatId = null;
+  messages = [];
+  attachments = [];
+  renderAttachments();
+  renderWelcome();
+}
+
+function rerenderChat() {
+  chatArea.innerHTML = '';
+  if (messages.length === 0) { renderWelcome(); return; }
+  for (const m of messages) {
+    const role = m.role === 'user' ? 'user' : 'ai';
+    let text = '';
+    let files = [];
+    if (typeof m.content === 'string') {
+      text = m.content;
+    } else {
+      const parts = m.content.filter(c=>c.type==='text');
+      text = parts.map(p=>p.text).join('\n');
+      // Check for image/file references
+      m.content.forEach(c => {
+        if (c.type === 'image_url') files.push({type:'image',name:'Фото',ext:'jpg',preview:null});
+        if (c.type === 'file') files.push({type:'document',name:c.file?.filename||'PDF',ext:'pdf'});
+      });
+    }
+    addMsgToDOM(role, text, files);
+  }
+}
+
+function addMsgToDOM(role, text, files) {
+  const w = document.getElementById('welcome');
+  if (w) w.remove();
+
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  let inner = '';
+
+  if (files && files.length) {
+    files.forEach(f => {
+      if (f.type === 'image' && f.preview) {
+        inner += `<img class="msg-img" src="${f.preview}" alt="${f.name}" onclick="previewImg(this.src)">`;
+      } else if (f.type === 'image') {
+        inner += `<div class="msg-fb"><span class="fi">📷</span>Фото</div>`;
+      } else {
+        inner += `<div class="msg-fb"><span class="fi">${fIcon(f.ext)}</span>${f.name}</div>`;
+      }
+    });
+  }
+
+  if (role === 'ai') {
+    inner += `<div class="bubble">${renderMd(text)}</div>`;
+  } else {
+    inner += `<div class="bubble">${esc(text)}</div>`;
+  }
+  inner += `<div class="msg-meta">${timeStr()}</div>`;
+
+  div.innerHTML = inner;
+  chatArea.appendChild(div);
+  chatArea.scrollTop = chatArea.scrollHeight;
+}
+
+function renderMd(text) {
+  let h = esc(text);
+  h = h.replace(/```(\w*)\n([\s\S]*?)```/g,'<pre><code>$2</code></pre>');
+  h = h.replace(/```([\s\S]*?)```/g,'<pre><code>$1</code></pre>');
+  h = h.replace(/`([^`]+)`/g,'<code>$1</code>');
+  h = h.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
+  h = h.replace(/(?<!\*)\*([^*]+)\*(?!\*)/g,'<em>$1</em>');
+  h = h.replace(/\n/g,'<br>');
+  h = h.replace(/<pre><code>([\s\S]*?)<\/code><\/pre>/g,(_,c)=>'<pre><code>'+c.replace(/<br>/g,'\n')+'</code></pre>');
+  return h;
+}
+
+function showTyping() {
+  const d = document.createElement('div');
+  d.className='msg ai';d.id='typing';
+  d.innerHTML='<div class="bubble"><div class="typing"><span></span><span></span><span></span></div></div>';
+  chatArea.appendChild(d);chatArea.scrollTop=chatArea.scrollHeight;
+}
+function rmTyping(){document.getElementById('typing')?.remove()}
+
+// Image preview
+window.previewImg = function(src) {
+  const ov = document.createElement('div');
+  ov.className='img-preview-overlay';
+  ov.innerHTML=`<img src="${src}">`;
+  ov.addEventListener('click',()=>ov.remove());
+  document.body.appendChild(ov);
+};
+
+// ===================== FILE PROCESSING =====================
+async function extractDocx(ab){
+  try{return(await mammoth.extractRawText({arrayBuffer:ab})).value}
+  catch(e){return '[Ошибка DOCX: '+e.message+']'}
+}
+async function extractPptx(ab){
+  try{
+    const z=await JSZip.loadAsync(ab);
+    const slides=Object.keys(z.files).filter(f=>/^ppt\/slides\/slide\d+\.xml$/i.test(f))
+      .sort((a,b)=>parseInt(a.match(/\d+/)?.[0]||0)-parseInt(b.match(/\d+/)?.[0]||0));
+    const out=[];
+    for(const sf of slides){
+      const xml=await z.file(sf).async('string');
+      const num=sf.match(/\d+/)?.[0]||'?';
+      const txt=[...xml.matchAll(/<a:t[^>]*>([^<]*)<\/a:t>/g)].map(m=>m[1]).join(' ').trim();
+      if(txt)out.push(`--- Слайд ${num} ---\n${txt}`);
+    }
+    return out.join('\n\n')||'[Пустая презентация]';
+  }catch(e){return '[Ошибка PPTX: '+e.message+']'}
+}
+
+async function handleFiles(input) {
+  const files = Array.from(input.files);
+  if(!files.length)return;
+  setStatus('Обработка файлов…');
+
+  for(const file of files){
+    const ext=file.name.split('.').pop().toLowerCase();
+    const isImg=file.type.startsWith('image/');
+
+    if(isImg){
+      const du=await readURL(file);
+      attachments.push({type:'image',name:file.name,ext,base64:du.split(',')[1],mime:file.type,preview:du,textContent:null});
+    } else if(ext==='pdf'){
+      setStatus('Загружаю PDF…');
+      const du=await readURL(file);
+      attachments.push({type:'pdf',name:file.name,ext,base64:du.split(',')[1],mime:'application/pdf',preview:null,textContent:null});
+    } else if(ext==='docx'||ext==='doc'){
+      setStatus('Читаю Word документ…');
+      const ab=await readAB(file);
+      attachments.push({type:'document',name:file.name,ext,base64:null,mime:file.type,preview:null,textContent:await extractDocx(ab)});
+    } else if(ext==='pptx'||ext==='ppt'){
+      setStatus('Читаю презентацию…');
+      const ab=await readAB(file);
+      attachments.push({type:'document',name:file.name,ext,base64:null,mime:file.type,preview:null,textContent:await extractPptx(ab)});
+    } else {
+      attachments.push({type:'text',name:file.name,ext,base64:null,mime:file.type,preview:null,textContent:await readTxt(file)});
+    }
+  }
+  input.value='';
+  renderAttachments();
+  sendBtn.disabled=false;
+  clearStatus();
+}
+
+function renderAttachments(){
+  if(!attachments.length){attachBar.style.display='none';return}
+  attachBar.style.display='flex';
+  attachBar.innerHTML=attachments.map((a,i)=>`
+    <div class="ap">
+      ${a.type==='image'?`<img src="${a.preview}" alt="${a.name}">`
+        :`<div class="ft"><span class="ft-ico">${fIcon(a.ext)}</span><span class="ft-ext">${a.ext}</span></div>`}
+      <button class="ar" data-i="${i}">✕</button>
+    </div>`).join('');
+  attachBar.querySelectorAll('.ar').forEach(b=>{
+    b.addEventListener('click',()=>{
+      attachments.splice(parseInt(b.dataset.i),1);
+      renderAttachments();
+      sendBtn.disabled=!msgInput.value.trim()&&attachments.length===0;
+    });
+  });
+}
+
+// ===================== SEND =====================
+async function handleSend(){
+  const text=msgInput.value.trim();
+  if(!text&&!attachments.length)return;
+  if(isLoading)return;
+  if(!apiKey){openSettings();return}
+
+  const curAtt=[...attachments];
+  addMsgToDOM('user',text||'(файл)',curAtt);
+
+  const content=[];
+  for(const a of curAtt){
+    if(a.type==='image'){
+      content.push({type:'image_url',image_url:{url:`data:${a.mime};base64,${a.base64}`,detail:'high'}});
+    } else if(a.type==='pdf'){
+      content.push({type:'file',file:{filename:a.name,file_data:`data:application/pdf;base64,${a.base64}`}});
+    } else if(a.textContent){
+      content.push({type:'text',text:`📎 [${a.ext.toUpperCase()}: ${a.name}]\n\n${a.textContent}`});
+    }
+  }
+  if(text)content.push({type:'text',text});
+
+  const userMsg=content.length===1&&content[0].type==='text'?{role:'user',content:text}:{role:'user',content};
+  messages.push(userMsg);
+
+  msgInput.value='';msgInput.style.height='auto';
+  attachments=[];renderAttachments();
+  sendBtn.disabled=true;isLoading=true;
+
+  showTyping();setStatus('Думаю…');
+
+  try{
+    const apiMsgs=[];
+    // Build system prompt
+    const modeObj=MODES.find(m=>m.id===selectedMode);
+    const sysPrompt=[modeObj?.prompt||'',customSystemPrompt].filter(Boolean).join('\n\n');
+    if(sysPrompt)apiMsgs.push({role:'system',content:sysPrompt});
+    apiMsgs.push(...messages);
+
+    const body={model:selectedModel,messages:apiMsgs};
+    if(!selectedModel.startsWith('gpt-5'))body.max_tokens=16384;
+
+    const res=await fetch('https://api.openai.com/v1/chat/completions',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':`Bearer ${apiKey}`},
+      body:JSON.stringify(body)
+    });
+    const data=await res.json();
+    rmTyping();clearStatus();
+
+    if(data.error){
+      let em=data.error.message||'Ошибка API';
+      if(data.error.code==='model_not_found')em=`Модель ${selectedModel} недоступна. Попробуйте другую.`;
+      toast(em);messages.pop();
+    } else {
+      const reply=data.choices?.[0]?.message?.content||'(пустой ответ)';
+      messages.push({role:'assistant',content:reply});
+      addMsgToDOM('ai',reply);
+      saveCurrentChat();
+    }
+  } catch(err){
+    rmTyping();clearStatus();
+    toast('Ошибка сети: '+err.message);
+    messages.pop();
+  }
+  isLoading=false;
+  sendBtn.disabled=!msgInput.value.trim();
+}
+
+init();
+</script>
+</body>
+</html>
